@@ -41,6 +41,8 @@ button{font:inherit;color:var(--ink);background:#1e222d;border:1px solid var(--l
 #rules{position:absolute;right:68px;background:var(--panel);border:1px solid #444;border-radius:4px;padding:6px 9px;font-size:12px;max-width:210px;white-space:pre-line;cursor:pointer}
 #rules b{display:block;border-bottom:1px solid #666;margin-bottom:3px;font-weight:600;letter-spacing:.02em}
 #rules.min{padding:4px 8px}#rules.min span{display:none}#rules.min b{border:0;margin:0}
+#autoBtn{position:absolute;right:3px;width:57px;min-height:0;height:26px;padding:0;font-size:11px;font-weight:600;border-radius:6px;color:var(--dim)}
+#autoBtn.on{background:#2962ff;border-color:#2962ff;color:#fff}
 #live{position:absolute;right:70px;width:40px;height:40px;border-radius:8px;display:none;font-size:20px;padding:0}
 #banner{position:absolute;left:8px;right:72px;bottom:30px;background:#311;border:1px solid #a33;color:#fcc;border-radius:8px;padding:8px 10px;font-size:13px;display:none}
 #banner.info{background:#132033;border-color:#2962ff;color:#cfe0ff}
@@ -76,6 +78,7 @@ button{font:inherit;color:var(--ink);background:#1e222d;border:1px solid var(--l
     </div>
     <div id="rules"><b>TRADING RULES</b><span id="rulesTxt"></span></div>
     <button id="live" aria-label="Go to latest bar">»</button>
+    <button id="autoBtn" class="on" aria-label="Auto-scale the price axis">AUTO</button>
     <div id="banner"></div>
   </div>
 </div>
@@ -106,7 +109,8 @@ button{font:inherit;color:var(--ink);background:#1e222d;border:1px solid var(--l
       <option value="0.27">Large</option>
     </select>
     <label class="chk"><input type="checkbox" id="divPrice"> Divergence lines on the price chart</label>
-    <label class="chk"><input type="checkbox" id="divOsc"> Divergence lines on the oscillator (Bull/Bear labels stay)</label>
+    <label class="chk"><input type="checkbox" id="divOsc"> Divergence lines on the oscillator</label>
+    <label class="chk"><input type="checkbox" id="divLabels"> Bull/Bear tags on the oscillator</label>
     <label class="chk"><input type="checkbox" id="showAtr"> Show ATR level lines</label>
     <label class="chk"><input type="checkbox" id="showAtrBox"> Show ATR info box (tap it on the chart to fold it)</label>
     <div class="row">
@@ -125,7 +129,7 @@ button{font:inherit;color:var(--ink);background:#1e222d;border:1px solid var(--l
 {
 'use strict';
 // ================= settings =================
-const DEF = { key: '', secret: '', plan: 'free', sym: 'SPY', tf: 10, wake: true, showAtr: true, rulesMin: false, oscSize: 0.14, divPrice: true, divOsc: true,
+const DEF = { key: '', secret: '', plan: 'free', sym: 'SPY', tf: 10, wake: true, showAtr: true, rulesMin: false, oscSize: 0.14, divPrice: true, divOsc: true, divLabels: true,
   rules: '1. Stops: -40% / +120%\n2. Max daily loss: -$300\n3. NEVER average a loss\n4. Max 3 trades per day' };
 let S = Object.assign({}, DEF);
 try { Object.assign(S, JSON.parse(localStorage.getItem('spy10') || '{}')); } catch (e) {}
@@ -360,7 +364,7 @@ function recompute(resetView) {
 
 // ================= view / layout =================
 const RIGHT_MARGIN = 3;
-const view = { right: null, sp: 8 };
+const view = { right: null, sp: 8, auto: true, lo: 0, hi: 1 };
 let W = 0, H = 0, dpr = 1, L = {};
 const AXW = 62, TH = 22;
 function layout() {
@@ -372,6 +376,7 @@ function layout() {
   L.ot = L.ph + 1; L.oh = Math.max(0, plotH - L.ot);
   $('rules').style.bottom = (H - L.ph + 6) + 'px';
   $('live').style.bottom = (TH + 6) + 'px';
+  $('autoBtn').style.top = (L.ph - 32) + 'px';
   draw();
 }
 new ResizeObserver(layout).observe($('wrap'));
@@ -423,6 +428,7 @@ function draw() {
   }
   const pad = (hi - lo) * 0.08 || 0.5;
   lo -= pad; hi += pad;
+  if (view.auto) { view.lo = lo; view.hi = hi; } else { lo = view.lo; hi = view.hi; }
   const volH = L.ph * 0.2;
   const pTop = 6, pBot = L.ph - 4;
   const yP = v => pBot - (v - lo) / (hi - lo) * (pBot - pTop);
@@ -610,6 +616,7 @@ function draw() {
     if (d.b < i0 || d.a > i1) continue;
     const c = d.bull ? COL.osc.up : COL.osc.dn;
     if (S.divOsc) line([[xAt(d.a), yO(d.oa)], [xAt(d.b), yO(d.ob)]], c, 2);
+    if (!S.divLabels) continue;
     const x = xAt(d.b), y = Math.max(ot + 15, Math.min(ot + oh - 11, yO(d.ob) + (d.bull ? 16 : -16)));
     ctx.fillStyle = c; roundRect(x - 17, y - 9, 34, 18, 3); ctx.fill();
     ctx.beginPath(); ctx.moveTo(x - 5, y + (d.bull ? -9 : 9)); ctx.lineTo(x, y + (d.bull ? -14 : 14)); ctx.lineTo(x + 5, y + (d.bull ? -9 : 9)); ctx.fill();
@@ -714,7 +721,9 @@ cv.addEventListener('pointerdown', e => {
   ptrs.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
   if (ptrs.size === 1) {
     tapStart = { x: e.offsetX, y: e.offsetY, t: Date.now() };
-    pan = { x: e.offsetX, right: view.right, cross: !!crosshair };
+    pan = { x: e.offsetX, y: e.offsetY, right: view.right, cross: !!crosshair, lo: view.lo, hi: view.hi,
+      axis: e.offsetX > L.pw && e.offsetY < L.ph, inPrice: e.offsetY < L.ph };
+    if (pan.axis) { pan.cross = false; }
   } else if (ptrs.size === 2) {
     const [a, b] = [...ptrs.values()];
     pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), sp: view.sp, right: view.right };
@@ -731,15 +740,25 @@ cv.addEventListener('pointermove', e => {
     draw();
   } else if (pan) {
     if (tapStart && Math.hypot(e.offsetX - tapStart.x, e.offsetY - tapStart.y) > 8) tapStart = null;
+    if (pan.axis) {                       // drag the price axis: down = squeeze, up = stretch
+      if (tapStart) return;
+      const f = Math.exp((e.offsetY - pan.y) / 200), mid = (pan.lo + pan.hi) / 2, half = (pan.hi - pan.lo) / 2 * f;
+      view.auto = false; view.lo = mid - half; view.hi = mid + half; paintAuto(); draw(); return;
+    }
     if (pan.cross) { crosshair = { x: e.offsetX, y: e.offsetY }; draw(); return; }
     if (tapStart) return;
     view.right = Math.max(10, Math.min(R.n - 1 + 30, pan.right - (e.offsetX - pan.x) / view.sp));
+    if (!view.auto && pan.inPrice) {       // manual scale: drag also moves the chart up and down
+      const dv = (e.offsetY - pan.y) * (pan.hi - pan.lo) / Math.max(1, L.ph - 10);
+      view.lo = pan.lo + dv; view.hi = pan.hi + dv;
+    }
     draw();
   }
 });
 const up = e => {
   ptrs.delete(e.pointerId);
   if (ptrs.size < 2) pinch = null;
+  if (tapStart && pan && pan.axis) tapStart = null;
   if (tapStart && Date.now() - tapStart.t < 350) {
     const now = Date.now();
     if (now - lastTap < 300) { crosshair = null; goLive(); lastTap = 0; }
@@ -751,6 +770,8 @@ cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 cv.addEventListener('wheel', e => { e.preventDefault(); view.sp = Math.max(2, Math.min(40, view.sp * (e.deltaY < 0 ? 1.1 : 0.9))); draw(); }, { passive: false });
 function goLive() { if (R) view.right = R.n - 1 + RIGHT_MARGIN; draw(); }
 $('live').onclick = goLive;
+function paintAuto() { $('autoBtn').className = view.auto ? 'on' : ''; $('autoBtn').textContent = view.auto ? 'AUTO' : 'MANUAL'; }
+$('autoBtn').onclick = () => { view.auto = !view.auto; paintAuto(); draw(); };
 $('rules').onclick = () => { S.rulesMin = !S.rulesMin; saveS(); paintRules(); };
 $('atrbox').onclick = () => { S.atrMin = !S.atrMin; saveS(); updateHtml(); };
 function paintRules() { $('rulesTxt').textContent = S.rules; $('rules').className = S.rulesMin ? 'min' : ''; }
@@ -758,7 +779,7 @@ function paintRules() { $('rulesTxt').textContent = S.rules; $('rules').classNam
 // ================= settings sheet =================
 function openSheet() {
   $('k').value = S.key; $('s').value = S.secret; $('plan').value = S.plan; $('sy').value = S.sym;
-  $('ru').value = S.rules; $('wake').checked = S.wake; $('showAtr').checked = S.showAtr; $('showAtrBox').checked = S.showAtrBox !== false; $('oscSize').value = String(S.oscSize); $('divPrice').checked = S.divPrice; $('divOsc').checked = S.divOsc;
+  $('ru').value = S.rules; $('wake').checked = S.wake; $('showAtr').checked = S.showAtr; $('showAtrBox').checked = S.showAtrBox !== false; $('oscSize').value = String(S.oscSize); $('divPrice').checked = S.divPrice; $('divOsc').checked = S.divOsc; $('divLabels').checked = S.divLabels;
   $('sheet').classList.add('open');
 }
 $('gear').onclick = openSheet;
@@ -766,7 +787,7 @@ $('close').onclick = () => $('sheet').classList.remove('open');
 $('card').onsubmit = e => {
   e.preventDefault();
   S.key = $('k').value.trim(); S.secret = $('s').value.trim(); S.plan = $('plan').value;
-  S.sym = ($('sy').value.trim() || 'SPY').toUpperCase(); S.rules = $('ru').value; S.wake = $('wake').checked; S.showAtr = $('showAtr').checked; S.showAtrBox = $('showAtrBox').checked; S.oscSize = Number($('oscSize').value); S.divPrice = $('divPrice').checked; S.divOsc = $('divOsc').checked; layout();
+  S.sym = ($('sy').value.trim() || 'SPY').toUpperCase(); S.rules = $('ru').value; S.wake = $('wake').checked; S.showAtr = $('showAtr').checked; S.showAtrBox = $('showAtrBox').checked; S.oscSize = Number($('oscSize').value); S.divPrice = $('divPrice').checked; S.divOsc = $('divOsc').checked; S.divLabels = $('divLabels').checked; layout();
   saveS(); $('sheet').classList.remove('open'); paintRules(); wake(); start();
 };
 $('forget').onclick = () => { S.key = ''; S.secret = ''; saveS(); $('k').value = ''; $('s').value = ''; start(); };
