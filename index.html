@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<title>SPY 10m</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#000;--ink:#d1d4dc;--dim:#787b86;--line:#2a2e39;--up:#00ff1e;--dn:#ff3b30;--panel:rgba(19,23,34,.88)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.3 -apple-system,Roboto,"Segoe UI",sans-serif;overflow:hidden;overscroll-behavior:none}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+#top{display:flex;align-items:center;gap:8px;padding:6px 8px 4px;min-height:44px}
+#sym{font-weight:600;font-size:16px;white-space:nowrap}
+#sym small{color:var(--dim);font-weight:400}
+#px{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+#chg{font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#bar2{display:flex;align-items:center;gap:8px;padding:0 8px 6px}
+#gear{margin-left:auto}
+#st{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dim);white-space:nowrap}
+#dot{width:8px;height:8px;border-radius:50%;background:#555}
+#dot.live{background:var(--up);box-shadow:0 0 6px var(--up)}#dot.warn{background:#ff9800}#dot.err{background:var(--dn)}
+button{font:inherit;color:var(--ink);background:#1e222d;border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 12px}
+#gear{min-width:40px;padding:0;font-size:18px}
+#tfs{display:flex;gap:4px}#tfs button{min-height:32px;padding:0 8px;font-size:13px}#tfs button.on{background:#2962ff;border-color:#2962ff;color:#fff}
+#wrap{position:relative;flex:1;min-height:0}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#legend{position:absolute;left:6px;top:4px;display:none;background:rgba(0,0,0,.7);padding:2px 4px;border-radius:4px;font-size:12px;font-variant-numeric:tabular-nums;pointer-events:none;text-shadow:0 0 3px #000,0 0 3px #000}
+#legend b{font-weight:400;color:var(--dim)}
+#boxes{position:absolute;right:66px;top:4px;display:flex;flex-direction:column;align-items:flex-end;gap:4px;max-width:calc(100% - 76px)}
+.tbl{background:var(--panel);border:1px solid #444;border-radius:4px;font-size:11.5px;border-collapse:collapse}
+.tbl td{padding:2px 6px;border:1px solid #333;white-space:nowrap}
+.tbl td:first-child{color:#fff;text-align:center}
+.up{color:#22c55e}.down{color:#ef4444}.gray{color:#9ca3af}.mixed{color:#ff9800}
+#atrbox{font-size:10.5px;border-radius:4px;overflow:hidden;cursor:pointer}
+#atrbox div{padding:2px 7px;color:#000;white-space:nowrap}
+#atrbox.pill{border:1px solid #444;background:var(--panel)}#atrbox.pill div{color:var(--ink);padding:5px 10px}
+#rules{position:absolute;right:68px;background:var(--panel);border:1px solid #444;border-radius:4px;padding:6px 9px;font-size:12px;max-width:210px;white-space:pre-line;cursor:pointer}
+#rules b{display:block;border-bottom:1px solid #666;margin-bottom:3px;font-weight:600;letter-spacing:.02em}
+#rules.min{padding:4px 8px}#rules.min span{display:none}#rules.min b{border:0;margin:0}
+#live{position:absolute;right:70px;width:40px;height:40px;border-radius:8px;display:none;font-size:20px;padding:0}
+#banner{position:absolute;left:8px;right:72px;bottom:30px;background:#311;border:1px solid #a33;color:#fcc;border-radius:8px;padding:8px 10px;font-size:13px;display:none}
+#banner.info{background:#132033;border-color:#2962ff;color:#cfe0ff}
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center;z-index:9}
+#sheet.open{display:flex}
+#card{background:#131722;border-top:1px solid var(--line);border-radius:14px 14px 0 0;width:100%;max-width:560px;max-height:92%;overflow:auto;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+#card h2{margin:0 0 4px;font-size:18px}
+#card p{color:var(--dim);font-size:13px;margin:4px 0 12px}
+#card label{display:block;font-size:13px;color:var(--dim);margin:12px 0 4px}
+#card input,#card select,#card textarea{width:100%;font:16px/1.3 inherit;color:var(--ink);background:#0b0e15;border:1px solid var(--line);border-radius:8px;padding:10px}
+#card textarea{min-height:96px;font-size:14px}
+#card .row{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+#card .row button{flex:1}
+#save{background:#2962ff;border-color:#2962ff;color:#fff}
+.chk{display:flex!important;align-items:center;gap:10px;color:var(--ink)!important}.chk input{width:22px!important;height:22px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <div id="sym">SPY <small id="tfl">10m</small></div>
+    <div id="px">—</div>
+    <div id="chg"></div>
+    <button id="gear" aria-label="Settings">⚙</button>
+  </div>
+  <div id="bar2"><div id="st"><span id="dot"></span><span id="stt">Starting</span></div></div>
+  <div id="wrap">
+    <canvas id="cv"></canvas>
+    <div id="legend"></div>
+    <div id="boxes">
+      <table class="tbl" id="check"></table>
+      <div id="atrbox"></div>
+    </div>
+    <div id="rules"><b>TRADING RULES</b><span id="rulesTxt"></span></div>
+    <button id="live" aria-label="Go to latest bar">»</button>
+    <div id="banner"></div>
+  </div>
+</div>
+
+<div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sh">
+  <form id="card">
+    <h2 id="sh">Settings</h2>
+    <p>Your Alpaca key is saved only in this phone's browser. It is sent only to Alpaca.</p>
+    <label for="k">Alpaca API Key ID</label>
+    <input id="k" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <label for="s">Alpaca Secret Key</label>
+    <input id="s" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <label for="plan">Market data plan</label>
+    <select id="plan">
+      <option value="free">Free (Basic): IEX live + full-market history</option>
+      <option value="sip">Algo Trader Plus: full-market live</option>
+    </select>
+    <label for="sy">Symbol</label>
+    <input id="sy" autocapitalize="characters" spellcheck="false">
+    <label for="ru">Trading rules box</label>
+    <textarea id="ru"></textarea>
+    <label class="chk"><input type="checkbox" id="wake"> Keep screen on while the chart is open</label>
+    <label class="chk"><input type="checkbox" id="showAtr"> Show ATR level lines</label>
+    <label class="chk"><input type="checkbox" id="showAtrBox"> Show ATR info box (tap it on the chart to fold it)</label>
+    <div class="row">
+      <button type="submit" id="save">Save</button>
+      <button type="button" id="close">Close</button>
+    </div>
+    <div class="row">
+      <button type="button" id="demo">Demo data</button>
+      <button type="button" id="forget">Remove key</button>
+    </div>
+  </form>
+</div>
+
+<script src="calc.js"></script>
+<script>
+{
+'use strict';
+// ================= settings =================
+const DEF = { key: '', secret: '', plan: 'free', sym: 'SPY', tf: 10, wake: true, showAtr: true, rulesMin: false,
+  rules: '1. Stops: -40% / +120%\n2. Max daily loss: -$300\n3. NEVER average a loss\n4. Max 3 trades per day' };
+let S = Object.assign({}, DEF);
+try { Object.assign(S, JSON.parse(localStorage.getItem('spy10') || '{}')); } catch (e) {}
+const saveS = () => { try { localStorage.setItem('spy10', JSON.stringify(S)); } catch (e) {} };
+const demoMode = () => location.hash === '#demo' || !S.key || !S.secret;
+
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d');
+
+// ================= colours =================
+const COL = {
+  up: 'rgb(0,255,30)', dn: 'rgb(255,0,0)', dnBull: 'rgb(0,185,255)', upBear: 'rgb(255,150,0)',
+  cmpUp: 'rgb(200,200,200)', cmpDn: 'rgb(150,150,150)', doji: 'rgb(150,150,150)',
+  fastBull: 'rgba(76,175,80,.4)', fastBear: 'rgba(242,54,69,.4)', slowBull: 'rgba(0,188,212,.4)', slowBear: 'rgba(255,152,0,.4)',
+  vwap: '#ffeb3b', orb: '#089981', pm: '#9c27b0', pd: '#ff9800', box: '#2962ff',
+  grid: '#16181f', axis: '#787b86', text: '#d1d4dc', pre: 'rgba(255,152,0,.13)', post: 'rgba(41,98,255,.13)',
+  osc: { up: 'rgb(0,255,30)', dn: 'rgb(255,0,0)', cmp: 'rgb(200,200,200)' }
+};
+
+// ================= data =================
+let bars = [], daily = [], R = null, ATR = null;
+let volRatio = null;          // estimated full-market / IEX volume ratio (free plan)
+let sipEnd = 0;               // bars before this time are full-market (SIP)
+let lastTick = 0, ws = null, wsRetry = 0, wsTimer = null, sipTimer = null, demoTimer = null;
+const tfs = () => S.tf * 60;
+const API = 'https://data.alpaca.markets/v2/stocks/';
+
+function status(cls, text) { $('dot').className = cls; $('stt').textContent = text; }
+function banner(text, info) {
+  const b = $('banner');
+  if (!text) { b.style.display = 'none'; return; }
+  b.textContent = text; b.className = info ? 'info' : ''; b.style.display = 'block';
+}
+
+async function getBars(feed, start, end, tf) {
+  const out = []; let token = null, guard = 0;
+  do {
+    const u = new URL(API + encodeURIComponent(S.sym) + '/bars');
+    u.searchParams.set('timeframe', tf || (S.tf + 'Min'));
+    u.searchParams.set('start', new Date(start * 1000).toISOString());
+    if (end) u.searchParams.set('end', new Date(end * 1000).toISOString());
+    u.searchParams.set('feed', feed); u.searchParams.set('limit', '10000');
+    u.searchParams.set('adjustment', 'raw'); u.searchParams.set('sort', 'asc');
+    if (token) u.searchParams.set('page_token', token);
+    let r;
+    try { r = await fetch(u, { headers: { 'APCA-API-KEY-ID': S.key, 'APCA-API-SECRET-KEY': S.secret } }); }
+    catch (e) { throw new Error('Could not reach Alpaca. Check the connection.'); }
+    if (r.status === 401 || r.status === 403) {
+      const t = await r.text().catch(() => '');
+      const err = new Error(/subscription/i.test(t) ? 'subscription' : 'Alpaca rejected the API key. Check it in Settings.');
+      err.code = r.status; throw err;
+    }
+    if (r.status === 429) throw new Error('Alpaca rate limit hit. Retrying shortly.');
+    if (!r.ok) throw new Error('Alpaca error ' + r.status);
+    const j = await r.json();
+    for (const b of j.bars || []) out.push({ t: Math.floor(Date.parse(b.t) / 1000), o: b.o, h: b.h, l: b.l, c: b.c, v: b.v });
+    token = j.next_page_token;
+  } while (token && ++guard < 20);
+  return out;
+}
+
+// Merge new bars in by time. Bars must sit on the timeframe grid.
+function merge(list, src) {
+  const map = new Map(bars.map(b => [b.t, b]));
+  for (const b of list) {
+    const t = Math.floor(b.t / tfs()) * tfs();
+    const nb = { t, o: b.o, h: b.h, l: b.l, c: b.c, v: b.v, src };
+    map.set(t, nb);
+  }
+  bars = [...map.values()].sort((a, b) => a.t - b.t);
+}
+
+async function loadAll() {
+  clearTimeout(sipTimer);
+  const now = Date.now() / 1000;
+  const start = now - 16 * 86400;
+  status('warn', 'Loading');
+  bars = [];
+  if (S.plan === 'sip') {
+    merge(await getBars('sip', start), 'sip');
+    sipEnd = Infinity;
+    daily = (await getBars('sip', now - 120 * 86400, null, '1Day')).map(dayRow);
+  } else {
+    sipEnd = Math.floor((now - 16 * 60) / tfs()) * tfs();
+    let sipOk = true;
+    try { merge((await getBars('sip', start, sipEnd)).filter(b => b.t < sipEnd), 'sip'); }
+    catch (e) { if (e.message !== 'subscription') throw e; sipOk = false; }
+    if (!sipOk) { sipEnd = 0; merge(await getBars('iex', start), 'iex'); }
+    else {
+      const recent = await getBars('iex', sipEnd - 3 * 3600);
+      // estimate full-market volume for the last few bars from overlapping history
+      let a = 0, b = 0;
+      const sipMap = new Map(bars.map(x => [x.t, x.v]));
+      for (const x of recent) if (x.t < sipEnd && sipMap.has(x.t)) { a += sipMap.get(x.t); b += x.v; }
+      volRatio = b > 0 && a > 0 ? a / b : null;
+      merge(recent.filter(x => x.t >= sipEnd).map(scaleVol), 'iex');
+    }
+    try { daily = (await getBars('sip', now - 120 * 86400, sipEnd || now - 1000, '1Day')).map(dayRow); }
+    catch (e) { daily = (await getBars('iex', now - 120 * 86400, null, '1Day')).map(dayRow); }
+    if (sipOk) sipTimer = setTimeout(refreshSip, 60000);
+  }
+  recompute(true);
+}
+const dayRow = b => { Calc.annotate(b); return { d: b.d, h: b.h, l: b.l, c: b.c }; };
+const scaleVol = b => volRatio ? Object.assign({}, b, { v: Math.round(b.v * volRatio), est: true }) : b;
+
+// Free plan: once IEX bars are older than 15 minutes, swap in the full-market bars.
+async function refreshSip() {
+  clearTimeout(sipTimer);
+  if (document.hidden || demoMode()) return;
+  try {
+    const now = Date.now() / 1000;
+    const newEnd = Math.floor((now - 16 * 60) / tfs()) * tfs();
+    if (newEnd > sipEnd) {
+      const list = (await getBars('sip', sipEnd - 2 * tfs(), newEnd)).filter(b => b.t < newEnd);
+      sipEnd = newEnd; merge(list, 'sip'); recompute();
+    }
+  } catch (e) { /* keep the IEX bars; try again next minute */ }
+  sipTimer = setTimeout(refreshSip, 60000);
+}
+
+// Catch up after the phone slept or the stream dropped.
+async function catchUp() {
+  if (demoMode() || !bars.length) return;
+  try {
+    const feed = S.plan === 'sip' ? 'sip' : 'iex';
+    const from = Math.max(bars[bars.length - 1].t - 2 * tfs(), sipEnd === Infinity ? 0 : sipEnd);
+    const list = await getBars(feed, from);
+    merge(feed === 'iex' ? list.map(scaleVol) : list, feed);
+    recompute();
+  } catch (e) {}
+}
+
+// ================= live stream =================
+function connect() {
+  clearTimeout(wsTimer);
+  if (ws) { ws.onclose = null; try { ws.close(); } catch (e) {} ws = null; }
+  if (demoMode() || document.hidden) return;
+  const feed = S.plan === 'sip' ? 'sip' : 'iex';
+  const sock = ws = new WebSocket('wss://stream.data.alpaca.markets/v2/' + feed);
+  status('warn', 'Connecting');
+  sock.onmessage = e => {
+    let msgs; try { msgs = JSON.parse(e.data); } catch (x) { return; }
+    for (const m of msgs) {
+      if (m.T === 'success' && m.msg === 'connected') sock.send(JSON.stringify({ action: 'auth', key: S.key, secret: S.secret }));
+      else if (m.T === 'success' && m.msg === 'authenticated') { sock.send(JSON.stringify({ action: 'subscribe', trades: [S.sym] })); catchUp(); }
+      else if (m.T === 'subscription') { wsRetry = 0; lastTick = Date.now(); status('live', 'Live · ' + feed.toUpperCase()); banner(''); }
+      else if (m.T === 'error') {
+        if (m.code === 406) banner('Alpaca allows one live connection per key. Close the chart on your other device or browser tab.');
+        else if (m.code === 402) banner('Alpaca rejected the key for live data. Check it in Settings.');
+        else if (m.code === 409) banner('Your Alpaca plan does not include this feed. Pick “Free” in Settings.');
+        status('err', 'Stream error');
+      }
+      else if (m.T === 't') onTrade(m.p, m.s, Date.parse(m.t) / 1000);
+    }
+  };
+  sock.onclose = () => {
+    if (ws !== sock) return;
+    status('err', 'Reconnecting');
+    wsRetry = Math.min(wsRetry + 1, 6);
+    wsTimer = setTimeout(connect, 1000 * 2 ** wsRetry);
+  };
+}
+
+function onTrade(p, s, ts) {
+  const t = Math.floor(ts / tfs()) * tfs();
+  const last = bars[bars.length - 1];
+  const sz = S.plan === 'free' && volRatio ? s * volRatio : s;
+  if (!last || t > last.t) bars.push({ t, o: p, h: p, l: p, c: p, v: sz, src: 'live', est: S.plan === 'free' });
+  else {
+    const b = t === last.t ? last : bars.find(x => x.t === t);
+    if (!b) return;
+    if (b.t < sipEnd) return;                    // full-market bar already final
+    b.h = Math.max(b.h, p); b.l = Math.min(b.l, p); if (b === last) b.c = p; b.v += sz;
+  }
+  lastTick = Date.now();
+  recompute();
+}
+
+// ================= demo data (no key yet) =================
+function startDemo() {
+  clearInterval(demoTimer);
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const now = Math.floor(Date.now() / 1000), tf = tfs();
+  bars = []; daily = [];
+  let px = 720, t = Math.floor((now - 15 * 86400) / tf) * tf;
+  for (; t <= now; t += tf) {
+    const b = Calc.annotate({ t });
+    if (b.s === 'off' || b.wd === 'Sat' || b.wd === 'Sun') continue;
+    const vol = b.s === 'rth' ? 0.3 : 0.08, o = px; let h = o, l = o;
+    for (let k = 0; k < 8; k++) { px += (rnd() - 0.5) * vol + Math.sin(t / 7000) * 0.02; h = Math.max(h, px); l = Math.min(l, px); }
+    bars.push({ t, o: +o.toFixed(2), h: +h.toFixed(2), l: +l.toFixed(2), c: +px.toFixed(2), v: Math.round((b.s === 'rth' ? 3e5 : 2e4) * (0.5 + rnd())), src: 'demo' });
+  }
+  // demo daily bars: older made-up days that end where the intraday history starts,
+  // then the real RTH days from the intraday bars, so ATR levels sit near price
+  const rthDays = {};
+  for (const x of bars) { if (x.s !== 'rth') continue; const D = rthDays[x.d] || (rthDays[x.d] = { d: x.d, h: x.h, l: x.l, c: x.c }); D.h = Math.max(D.h, x.h); D.l = Math.min(D.l, x.l); D.c = x.c; }
+  let dpx = bars[0].o;
+  const older = [];
+  for (let d = 1; d <= 40; d++) {
+    const o = dpx; dpx -= (rnd() - 0.5) * 6;
+    older.unshift({ d: '2000-01-' + String(41 - d).padStart(2, '0'), h: Math.max(o, dpx) + rnd() * 2, l: Math.min(o, dpx) - rnd() * 2, c: o });
+  }
+  daily = older.concat(Object.values(rthDays));
+  sipEnd = 0;
+  status('warn', 'Demo data');
+  banner('Showing made-up demo data. Tap ⚙ and add your Alpaca key to see live SPY.', true);
+  recompute(true);
+  demoTimer = setInterval(() => {
+    const l = bars[bars.length - 1];
+    onTrade(+(l.c + (Math.random() - 0.5) * 0.12).toFixed(2), 100, Math.max(Date.now() / 1000, l.t));
+  }, 700);
+}
+
+// ================= compute (throttled) =================
+let computePending = false, lastCompute = 0;
+function recompute(resetView) {
+  if (resetView) { view.right = null; }
+  if (computePending) return;
+  const wait = Math.max(0, 200 - (Date.now() - lastCompute));
+  computePending = true;
+  setTimeout(() => {
+    computePending = false; lastCompute = Date.now();
+    if (!bars.length) return;
+    const atEnd = view.right == null || view.right >= (R ? R.n - 1 : 0) + 1;
+    R = Calc.compute(bars, { tf: S.tf });
+    ATR = S.showAtr ? Calc.atrLevels(daily, bars, R) : null;
+    if (atEnd) view.right = R.n - 1 + RIGHT_MARGIN;
+    updateHtml(); draw();
+  }, resetView ? 0 : wait);
+}
+
+// ================= view / layout =================
+const RIGHT_MARGIN = 3;
+const view = { right: null, sp: 8 };
+let W = 0, H = 0, dpr = 1, L = {};
+const AXW = 62, TH = 22;
+function layout() {
+  const r = cv.getBoundingClientRect();
+  W = r.width; H = r.height; dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  const plotH = H - TH;
+  L = { pw: W - AXW, ph: Math.round(plotH * 0.74) };
+  L.ot = L.ph + 1; L.oh = plotH - L.ot;
+  $('rules').style.bottom = (H - L.ph + 6) + 'px';
+  $('live').style.bottom = (TH + 6) + 'px';
+  draw();
+}
+new ResizeObserver(layout).observe($('wrap'));
+
+const xAt = i => L.pw - (view.right - i) * view.sp;
+const idxAt = x => Math.round(view.right - (L.pw - x) / view.sp);
+
+// ================= drawing =================
+let crosshair = null;  // {x, y}
+function fmtT(m) { const h = Math.floor(m / 60), mm = m % 60; return String(h).padStart(2, '0') + ':' + String(mm).padStart(2, '0'); }
+function niceStep(range, n) {
+  const raw = range / Math.max(1, n), p = 10 ** Math.floor(Math.log10(raw));
+  for (const k of [1, 2, 2.5, 5, 10]) if (k * p >= raw) return k * p;
+  return 10 * p;
+}
+function line(pts, color, width, dash) {
+  ctx.beginPath(); let on = false;
+  for (const p of pts) { if (!p) { on = false; continue; } if (on) ctx.lineTo(p[0], p[1]); else { ctx.moveTo(p[0], p[1]); on = true; } }
+  ctx.strokeStyle = color; ctx.lineWidth = width || 1; ctx.setLineDash(dash || []); ctx.stroke(); ctx.setLineDash([]);
+}
+function tag(y, text, bg, fg, top, bottom) {
+  if (y < top + 8 || y > bottom - 8) return;
+  ctx.font = '11px -apple-system,Roboto,sans-serif';
+  ctx.fillStyle = bg; ctx.fillRect(L.pw + 1, y - 8, AXW - 2, 16);
+  ctx.fillStyle = fg; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(text, L.pw + 5, y);
+}
+
+function draw() {
+  if (!W || !R || !R.n) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); return; }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  const n = R.n, sp = view.sp;
+  const i0 = Math.max(0, Math.floor(view.right - L.pw / sp) - 1), i1 = Math.min(n - 1, Math.ceil(view.right));
+  const rb = R.ribbon;
+
+  // ---- price scale (candles, VWAP, clouds) ----
+  let lo = Infinity, hi = -Infinity;
+  for (let i = i0; i <= i1; i++) {
+    const b = bars[i];
+    lo = Math.min(lo, b.l, R.vwap[i], rb.e21[i], rb.e48[i]); hi = Math.max(hi, b.h, R.vwap[i], rb.e21[i], rb.e48[i]);
+  }
+  if (!isFinite(lo)) { lo = bars[n - 1].l; hi = bars[n - 1].h; }
+  // stretch to the nearest ATR level above and below, so the next target on each side stays on screen
+  if (ATR) {
+    const span = hi - lo || 1;
+    const above = ATR.levels.map(x => x.y).filter(y => y > hi && y - hi < span * 2).sort((a, b) => a - b)[0];
+    const below = ATR.levels.map(x => x.y).filter(y => y < lo && lo - y < span * 2).sort((a, b) => b - a)[0];
+    if (above != null) hi = above; if (below != null) lo = below;
+  }
+  const pad = (hi - lo) * 0.08 || 0.5;
+  lo -= pad; hi += pad;
+  const volH = L.ph * 0.2;
+  const pTop = 6, pBot = L.ph - 4;
+  const yP = v => pBot - (v - lo) / (hi - lo) * (pBot - pTop);
+
+  // ---- session shading & grid ----
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, L.pw, L.ph); ctx.clip();
+  for (let i = i0; i <= i1; i++) {
+    const s = bars[i].s; if (s !== 'pre' && s !== 'post') continue;
+    ctx.fillStyle = s === 'pre' ? COL.pre : COL.post; ctx.fillRect(xAt(i) - sp / 2, 0, sp + 0.5, L.ph);
+  }
+  const step = niceStep(hi - lo, L.ph / 48);
+  ctx.strokeStyle = COL.grid; ctx.lineWidth = 1;
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) { const y = Math.round(yP(v)) + 0.5; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(L.pw, y); ctx.stroke(); }
+
+  // ---- Pivot Ribbon clouds ----
+  const cloud = (a, b, bull, cb, cr) => {
+    for (let i = Math.max(1, i0); i <= i1; i++) {
+      ctx.beginPath();
+      ctx.moveTo(xAt(i - 1), yP(a[i - 1])); ctx.lineTo(xAt(i), yP(a[i])); ctx.lineTo(xAt(i), yP(b[i])); ctx.lineTo(xAt(i - 1), yP(b[i - 1]));
+      ctx.closePath(); ctx.fillStyle = bull[i] ? cb : cr; ctx.fill();
+    }
+  };
+  cloud(rb.e13, rb.e48, rb.slowBull, COL.slowBull, COL.slowBear);
+  cloud(rb.e8, rb.e21, rb.fastBull, COL.fastBull, COL.fastBear);
+
+  // ---- ORB box (today) ----
+  if (R.orbBox && R.orbBox.i1 >= i0) {
+    const x0 = xAt(R.orbBox.i0) - sp / 2, x1 = L.pw, y0 = yP(R.orbBox.hi), y1 = yP(R.orbBox.lo);
+    ctx.fillStyle = 'rgba(41,98,255,.10)'; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+    ctx.strokeStyle = COL.box; ctx.lineWidth = 1; ctx.strokeRect(x0 + 0.5, y0 + 0.5, x1 - x0, y1 - y0);
+  }
+
+  // ---- ATR levels (today) ----
+  if (ATR) {
+    const x0 = xAt(ATR.i0) - sp / 2;
+    for (const lv of ATR.levels) {
+      const y = Math.round(yP(lv.y)) + 0.5;
+      const gate = lv.tag === 'gate';
+      ctx.globalAlpha = gate ? 1 : 0.6;
+      line([[Math.max(0, x0), y], [L.pw, y]], gate ? '#bdbdbd' : lv.col, gate ? 3 : 2);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // ---- volume overlay ----
+  let vmax = 0;
+  for (let i = i0; i <= i1; i++) vmax = Math.max(vmax, bars[i].v || 0);
+  if (vmax > 0) {
+    for (let i = i0; i <= i1; i++) {
+      const b = bars[i], h = (b.v || 0) / vmax * volH;
+      ctx.fillStyle = b.c >= b.o ? 'rgba(38,166,154,.45)' : 'rgba(239,83,80,.45)';
+      ctx.fillRect(xAt(i) - sp * 0.35, L.ph - h, Math.max(1, sp * 0.7), h);
+    }
+    line(range(i0, i1).map(i => R.volMa[i] == null ? null : [xAt(i), L.ph - R.volMa[i] / vmax * volH]), 'rgba(255,152,0,.8)', 1);
+  }
+
+  // ---- key levels (step lines that break each day) ----
+  const stepSeries = (arr, color, w) => {
+    const pts = [];
+    for (let i = i0; i <= i1; i++) {
+      if (arr[i] == null || (i > i0 && bars[i].d !== bars[i - 1].d)) pts.push(null);
+      if (arr[i] == null) continue;
+      if (pts.length && pts[pts.length - 1] && Math.abs(pts[pts.length - 1][1] - yP(arr[i])) > 0.1) pts.push([xAt(i) - sp / 2, pts[pts.length - 1][1]], null);
+      pts.push([xAt(i) - sp / 2, yP(arr[i])], [xAt(i) + sp / 2, yP(arr[i])]);
+    }
+    line(pts, color, w);
+  };
+  stepSeries(R.kl.pdh, COL.pd, 1); stepSeries(R.kl.pdl, COL.pd, 1);
+  stepSeries(R.kl.pmH, COL.pm, 1); stepSeries(R.kl.pmL, COL.pm, 1);
+  stepSeries(R.kl.orbH, COL.orb, 1); stepSeries(R.kl.orbL, COL.orb, 1);
+
+  // ---- 200 EMA, pivot EMA, VWAP ----
+  const colored = (arr, bull, cu, cd, w) => {
+    for (let i = Math.max(1, i0); i <= i1; i++) line([[xAt(i - 1), yP(arr[i - 1])], [xAt(i), yP(arr[i])]], bull[i] ? cu : cd, w);
+  };
+  colored(rb.e200, rb.ltBull, 'rgb(0,185,255)', 'rgb(255,150,0)', 1.5);
+  colored(rb.e21, rb.pivotBull, 'rgb(0,255,30)', 'rgb(255,0,0)', 1.5);
+  const vw = [];
+  for (let i = i0; i <= i1; i++) { if (i > i0 && bars[i].d !== bars[i - 1].d) vw.push(null); vw.push([xAt(i), yP(R.vwap[i])]); }
+  line(vw, COL.vwap, 2);
+
+  // ---- candles ----
+  const bw = Math.max(1, Math.floor(sp * 0.7));
+  for (let i = i0; i <= i1; i++) {
+    const b = bars[i], x = Math.round(xAt(i));
+    ctx.fillStyle = COL[rb.candle[i]];
+    ctx.fillRect(x, Math.round(yP(b.h)), 1, Math.max(1, Math.round(yP(b.l) - yP(b.h))));
+    const yo = yP(b.o), yc = yP(b.c);
+    ctx.fillRect(x - Math.floor(bw / 2), Math.round(Math.min(yo, yc)), bw, Math.max(1, Math.round(Math.abs(yc - yo))));
+  }
+
+  // ---- conviction arrows ----
+  ctx.fillStyle = '#fff';
+  for (const a of rb.arrows) {
+    if (a.i < i0 || a.i > i1) continue;
+    const x = xAt(a.i), b = bars[a.i], s = 4;
+    const y = a.bull ? yP(b.h) - 8 : yP(b.l) + 8;
+    ctx.beginPath();
+    if (a.bull) { ctx.moveTo(x, y - s); ctx.lineTo(x - s, y + s); ctx.lineTo(x + s, y + s); }
+    else { ctx.moveTo(x, y + s); ctx.lineTo(x - s, y - s); ctx.lineTo(x + s, y - s); }
+    ctx.fill();
+  }
+
+  // ---- divergence legs on price ----
+  for (const d of R.divs) if (d.b >= i0 && d.a <= i1) line([[xAt(d.a), yP(d.pa)], [xAt(d.b), yP(d.pb)]], d.bull ? COL.osc.up : COL.osc.dn, 2);
+
+  // ---- ATR level labels ----
+  if (ATR) {
+    ctx.font = '10px -apple-system,Roboto,sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    for (const lv of ATR.levels) {
+      let t = '';
+      if (lv.tag === 'trigUp') t = 'Calls trig ' + lv.y.toFixed(2);
+      else if (lv.tag === 'trigDn') t = 'Puts trig ' + lv.y.toFixed(2);
+      else if (lv.tag === 'gate') t = 'Golden Gate ' + (lv.r > 0 ? '+' : '−') + '38.2%';
+      else if (lv.tag === 'mid') t = 'Midrange ' + (lv.r > 0 ? '+' : '−') + '61.8%';
+      else if (lv.tag === 'atr') t = (lv.r > 0 ? '+1' : '−1') + ' ATR ' + lv.y.toFixed(2);
+      if (!t) continue;
+      const y = yP(lv.y); if (y < 10 || y > L.ph - 10) continue;
+      const w = ctx.measureText(t).width + 8;
+      ctx.fillStyle = lv.tag === 'gate' ? '#bdbdbd' : lv.col; ctx.fillRect(2, y - 7, w, 14);
+      const c = lv.col.match(/\w\w/g).map(h => parseInt(h, 16)), br = 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
+      ctx.fillStyle = lv.tag === 'gate' || br >= 150 ? '#000' : '#fff'; ctx.fillText(t, 6, y);
+    }
+  }
+
+  // ---- last price line ----
+  const last = bars[n - 1];
+  const lastUp = last.c >= last.o;
+  const ly = Math.round(yP(last.c)) + 0.5;
+  line([[0, ly], [L.pw, ly]], lastUp ? 'rgba(0,255,30,.6)' : 'rgba(255,59,48,.7)', 1, [2, 3]);
+  ctx.restore();
+
+  // ---- price axis ----
+  ctx.fillStyle = '#000'; ctx.fillRect(L.pw, 0, AXW, H);
+  ctx.strokeStyle = '#2a2e39'; ctx.beginPath(); ctx.moveTo(L.pw + 0.5, 0); ctx.lineTo(L.pw + 0.5, H - TH); ctx.stroke();
+  ctx.font = '11px -apple-system,Roboto,sans-serif'; ctx.fillStyle = COL.axis; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) { const y = yP(v); if (y > 8 && y < L.ph - 8) ctx.fillText(v.toFixed(2), L.pw + 6, y); }
+  const tags = [];
+  const today = n - 1;
+  const add = (v, bg, fg) => { if (v != null) tags.push({ y: yP(v), v, bg, fg }); };
+  add(R.vwap[today], COL.vwap, '#000');
+  add(R.kl.pmH[today], COL.pm, '#fff'); add(R.kl.pmL[today], COL.pm, '#fff');
+  add(R.kl.pdh[today], COL.pd, '#000'); add(R.kl.pdl[today], COL.pd, '#000');
+  add(R.kl.orbH[today], COL.orb, '#fff'); add(R.kl.orbL[today], COL.orb, '#fff');
+  tags.sort((a, b) => a.y - b.y);
+  for (let k = 1; k < tags.length; k++) if (tags[k].y - tags[k - 1].y < 16) tags[k].y = tags[k - 1].y + 16;
+  for (const t of tags) tag(t.y, t.v.toFixed(2), t.bg, t.fg, 0, L.ph);
+  // last price tag with countdown
+  const secs = tfs() - (Math.floor(Date.now() / 1000) - last.t);
+  const lastBg = lastUp ? '#089981' : '#f23645';
+  if (ly > 0 && ly < L.ph) {
+    ctx.fillStyle = lastBg; ctx.fillRect(L.pw + 1, ly - 15, AXW - 2, 30);
+    ctx.fillStyle = '#fff'; ctx.font = '600 12px -apple-system,Roboto,sans-serif'; ctx.fillText(last.c.toFixed(2), L.pw + 5, ly - 6);
+    if (secs > 0 && secs <= tfs()) { ctx.font = '11px -apple-system,Roboto,sans-serif'; ctx.fillText(Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0'), L.pw + 5, ly + 7); }
+  }
+
+  // ---- oscillator pane ----
+  const ot = L.ot, oh = L.oh;
+  ctx.strokeStyle = '#2a2e39'; ctx.beginPath(); ctx.moveTo(0, ot - 0.5); ctx.lineTo(W, ot - 0.5); ctx.stroke();
+  let omin = -110, omax = 110;
+  for (let i = i0; i <= i1; i++) { omin = Math.min(omin, R.osc[i] - 10); omax = Math.max(omax, R.osc[i] + 10); }
+  for (const d of R.dots) if (d.i >= i0 && d.i <= i1) { omin = Math.min(omin, d.y - 6); omax = Math.max(omax, d.y + 6); }
+  const yO = v => ot + 4 + (omax - v) / (omax - omin) * (oh - 8);
+  ctx.save(); ctx.beginPath(); ctx.rect(0, ot, L.pw, oh); ctx.clip();
+  for (let i = i0; i <= i1; i++) {
+    const s = bars[i].s; if (s !== 'pre' && s !== 'post') continue;
+    ctx.fillStyle = s === 'pre' ? COL.pre : COL.post; ctx.fillRect(xAt(i) - sp / 2, ot, sp + 0.5, oh);
+  }
+  for (const [v, c] of [[100, '#c8c8c8'], [61.8, '#969696'], [23.6, '#646464'], [-23.6, '#646464'], [-61.8, '#969696'], [-100, '#c8c8c8']]) {
+    const y = Math.round(yO(v)) + 0.5; line([[0, y], [L.pw, y]], c, 1, Math.abs(v) === 23.6 ? [] : []);
+  }
+  for (let i = Math.max(1, i0); i <= i1; i++) {
+    const y = Math.round(yO(0)) + 0.5;
+    line([[xAt(i - 1), y], [xAt(i), y]], R.comp[i] ? COL.osc.cmp : '#646464', 2);
+  }
+  for (let i = Math.max(1, i0); i <= i1; i++) {
+    const c = R.comp[i] ? COL.osc.cmp : R.osc[i] >= 0 ? COL.osc.up : COL.osc.dn;
+    line([[xAt(i - 1), yO(R.osc[i - 1])], [xAt(i), yO(R.osc[i])]], c, 2);
+  }
+  ctx.fillStyle = '#ffff00';
+  for (const d of R.dots) if (d.i >= i0 && d.i <= i1) { ctx.beginPath(); ctx.arc(xAt(d.i), yO(d.y), 2.5, 0, 7); ctx.fill(); }
+  ctx.font = '11px -apple-system,Roboto,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const d of R.divs) {
+    if (d.b < i0 || d.a > i1) continue;
+    const c = d.bull ? COL.osc.up : COL.osc.dn;
+    line([[xAt(d.a), yO(d.oa)], [xAt(d.b), yO(d.ob)]], c, 2);
+    const x = xAt(d.b), y = yO(d.ob) + (d.bull ? 16 : -16);
+    ctx.fillStyle = c; roundRect(x - 17, y - 9, 34, 18, 3); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x - 5, y + (d.bull ? -9 : 9)); ctx.lineTo(x, y + (d.bull ? -14 : 14)); ctx.lineTo(x + 5, y + (d.bull ? -9 : 9)); ctx.fill();
+    ctx.fillStyle = d.bull ? '#000' : '#fff'; ctx.fillText(d.bull ? 'Bull' : 'Bear', x, y);
+  }
+  ctx.restore();
+  ctx.fillStyle = COL.axis; ctx.textAlign = 'left'; ctx.font = '11px -apple-system,Roboto,sans-serif';
+  for (const v of [100, 0, -100]) { const y = yO(v); if (y > ot + 8 && y < ot + oh - 6) ctx.fillText(v === 0 ? '0' : String(v), L.pw + 6, y); }
+  const ov = R.osc[n - 1];
+  tag(yO(ov), ov.toFixed(1), R.comp[n - 1] ? '#c8c8c8' : ov >= 0 ? '#00c853' : '#d50000', R.comp[n - 1] ? '#000' : '#fff', ot, ot + oh);
+
+  // ---- time axis (US Central) ----
+  const ty = H - TH;
+  ctx.strokeStyle = '#2a2e39'; ctx.beginPath(); ctx.moveTo(0, ty + 0.5); ctx.lineTo(W, ty + 0.5); ctx.stroke();
+  const stepMin = [30, 60, 90, 120, 180, 240, 360].find(m => m / S.tf * sp >= 64) || 720;
+  ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+  let lastX = -1e9;
+  for (let i = i0; i <= i1; i++) {
+    const b = bars[i], newDay = i > 0 && b.d !== bars[i - 1].d;
+    if (!newDay && b.cm % stepMin !== 0) continue;
+    const x = xAt(i); if (x < 14 || x > L.pw - 14 || x - lastX < 50) continue;
+    ctx.fillStyle = newDay ? COL.text : COL.axis; ctx.font = (newDay ? '600 ' : '') + '11px -apple-system,Roboto,sans-serif';
+    ctx.fillText(newDay ? b.wd + ' ' + Number(b.d.slice(8)) : fmtT(b.cm), x, ty + TH / 2);
+    ctx.strokeStyle = COL.grid; ctx.beginPath(); ctx.moveTo(Math.round(x) + 0.5, 0); ctx.lineTo(Math.round(x) + 0.5, ty); ctx.globalCompositeOperation = 'destination-over'; ctx.stroke(); ctx.globalCompositeOperation = 'source-over';
+    lastX = x;
+  }
+  ctx.fillStyle = COL.axis; ctx.font = '10px -apple-system,Roboto,sans-serif'; ctx.fillText('CT', L.pw + AXW / 2, ty + TH / 2);
+
+  // ---- crosshair ----
+  if (crosshair) {
+    const i = Math.max(i0, Math.min(i1, idxAt(crosshair.x))), x = Math.round(xAt(i)) + 0.5, y = Math.round(crosshair.y) + 0.5;
+    line([[x, 0], [x, ty]], '#9598a1', 1, [4, 4]);
+    if (y < ty) line([[0, y], [L.pw, y]], '#9598a1', 1, [4, 4]);
+    if (y < L.ph) { const v = lo + (pBot - y) / (pBot - pTop) * (hi - lo); tag(y, v.toFixed(2), '#363a45', '#fff', 0, L.ph); }
+    else if (y > ot && y < ty) { const v = omax - (y - ot - 4) / (oh - 8) * (omax - omin); tag(y, v.toFixed(1), '#363a45', '#fff', ot, ty); }
+    const b = bars[i], txt = b.wd + ' ' + b.d.slice(5) + ' ' + fmtT(b.cm);
+    ctx.font = '11px -apple-system,Roboto,sans-serif'; const w = ctx.measureText(txt).width + 12;
+    ctx.fillStyle = '#363a45'; ctx.fillRect(Math.min(L.pw - w, Math.max(0, x - w / 2)), ty + 1, w, TH - 2);
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(txt, Math.min(L.pw - w, Math.max(0, x - w / 2)) + w / 2, ty + TH / 2);
+    legend(i);
+  }
+  $('legend').style.display = crosshair ? 'block' : 'none';
+  $('boxes').style.visibility = crosshair ? 'hidden' : 'visible';
+  $('live').style.display = view.right < n - 1 + RIGHT_MARGIN - 2 ? 'block' : 'none';
+}
+function range(a, b) { const r = []; for (let i = a; i <= b; i++) r.push(i); return r; }
+function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+
+function legend(i) {
+  const b = bars[i], prev = bars[i - 1];
+  const ch = prev ? b.c - prev.c : 0, cls = ch >= 0 ? 'up' : 'down';
+  const el = $('legend');
+  el.textContent = '';
+  const parts = [['O', b.o], ['H', b.h], ['L', b.l], ['C', b.c]];
+  for (const [k, v] of parts) { const s = document.createElement('b'); s.textContent = k + ' '; el.append(s); const t = document.createElement('span'); t.className = cls; t.textContent = v.toFixed(2) + ' '; el.append(t); }
+  const t = document.createElement('span'); t.className = cls; t.textContent = (ch >= 0 ? '+' : '') + ch.toFixed(2); el.append(t);
+  const v = document.createElement('div'); v.style.marginTop = '2px';
+  v.innerHTML = '<b>Vol </b>'; const vs = document.createElement('span'); vs.textContent = fmtVol(b.v) + (b.est ? ' est.' : ''); v.append(vs);
+  const vw = document.createElement('span'); vw.style.color = COL.vwap; vw.textContent = '  VWAP ' + R.vwap[i].toFixed(2); v.append(vw);
+  const os = document.createElement('span'); os.className = R.osc[i] >= 0 ? 'up' : 'down'; os.textContent = '  PO ' + R.osc[i].toFixed(1); v.append(os);
+  el.append(v);
+}
+const fmtVol = v => v >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(1) + 'K' : String(Math.round(v || 0));
+
+// ================= HTML overlays =================
+function updateHtml() {
+  const last = bars[bars.length - 1];
+  $('px').textContent = last.c.toFixed(2);
+  if (R.prevClose != null) {
+    const d = last.c - R.prevClose, p = d / R.prevClose * 100;
+    $('chg').textContent = (d >= 0 ? '+' : '') + d.toFixed(2) + ' (' + (d >= 0 ? '+' : '') + p.toFixed(2) + '%)';
+    $('chg').className = d >= 0 ? 'up' : 'down'; $('px').className = d >= 0 ? 'up' : 'down';
+  }
+  const tb = $('check'); tb.textContent = '';
+  for (const r of R.checklist) {
+    const tr = tb.insertRow(); tr.insertCell().textContent = r.label;
+    const c = tr.insertCell(); c.textContent = r.text; c.className = r.tone;
+  }
+  const ab = $('atrbox'); ab.textContent = ''; ab.className = '';
+  ab.style.display = ATR && S.showAtrBox !== false ? '' : 'none';
+  if (ATR && S.showAtrBox !== false && S.atrMin) {
+    ab.className = 'pill';
+    const d = document.createElement('div'); d.textContent = 'ATR ▾'; ab.append(d);
+  } else if (ATR && S.showAtrBox !== false) {
+    const rows = [
+      ['Saty ATR Levels  ▴', ATR.trend === 'up' ? '#4caf50' : ATR.trend === 'down' ? '#f23645' : '#ff9800'],
+      ['Day range $' + ATR.range.toFixed(2) + ' = ' + (ATR.pct == null ? '–' : ATR.pct.toFixed(1)) + '% of ATR $' + ATR.atr.toFixed(2),
+        ATR.rangeTone === 'up' ? '#4caf50' : ATR.rangeTone === 'down' ? '#f23645' : '#ff9800'],
+      ['Calls > $' + ATR.upTrig.toFixed(2) + ' | +1 ATR $' + (ATR.basis + ATR.atr).toFixed(2), '#00bcd4'],
+      ['Puts < $' + ATR.dnTrig.toFixed(2) + ' | −1 ATR $' + (ATR.basis - ATR.atr).toFixed(2), '#ffeb3b']
+    ];
+    for (const [t, bg] of rows) { const d = document.createElement('div'); d.textContent = t; d.style.background = bg; ab.append(d); }
+  }
+}
+
+// ================= touch: pan, pinch, crosshair =================
+const ptrs = new Map();
+let pan = null, pinch = null, tapStart = null, lastTap = 0;
+cv.addEventListener('pointerdown', e => {
+  cv.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+  if (ptrs.size === 1) {
+    tapStart = { x: e.offsetX, y: e.offsetY, t: Date.now() };
+    pan = { x: e.offsetX, right: view.right, cross: !!crosshair };
+  } else if (ptrs.size === 2) {
+    const [a, b] = [...ptrs.values()];
+    pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), sp: view.sp, right: view.right };
+    pan = null; tapStart = null;
+  }
+});
+cv.addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId) || !R) return;
+  ptrs.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+  if (pinch && ptrs.size === 2) {
+    const [a, b] = [...ptrs.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    view.sp = Math.max(2, Math.min(40, pinch.sp * d / pinch.d));
+    draw();
+  } else if (pan) {
+    if (tapStart && Math.hypot(e.offsetX - tapStart.x, e.offsetY - tapStart.y) > 8) tapStart = null;
+    if (pan.cross) { crosshair = { x: e.offsetX, y: e.offsetY }; draw(); return; }
+    if (tapStart) return;
+    view.right = Math.max(10, Math.min(R.n - 1 + 30, pan.right - (e.offsetX - pan.x) / view.sp));
+    draw();
+  }
+});
+const up = e => {
+  ptrs.delete(e.pointerId);
+  if (ptrs.size < 2) pinch = null;
+  if (tapStart && Date.now() - tapStart.t < 350) {
+    const now = Date.now();
+    if (now - lastTap < 300) { crosshair = null; goLive(); lastTap = 0; }
+    else { crosshair = crosshair ? null : { x: tapStart.x, y: tapStart.y }; lastTap = now; draw(); }
+  }
+  tapStart = null; if (!ptrs.size) pan = null;
+};
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+cv.addEventListener('wheel', e => { e.preventDefault(); view.sp = Math.max(2, Math.min(40, view.sp * (e.deltaY < 0 ? 1.1 : 0.9))); draw(); }, { passive: false });
+function goLive() { if (R) view.right = R.n - 1 + RIGHT_MARGIN; draw(); }
+$('live').onclick = goLive;
+$('rules').onclick = () => { S.rulesMin = !S.rulesMin; saveS(); paintRules(); };
+$('atrbox').onclick = () => { S.atrMin = !S.atrMin; saveS(); updateHtml(); };
+function paintRules() { $('rulesTxt').textContent = S.rules; $('rules').className = S.rulesMin ? 'min' : ''; }
+
+// ================= settings sheet =================
+function openSheet() {
+  $('k').value = S.key; $('s').value = S.secret; $('plan').value = S.plan; $('sy').value = S.sym;
+  $('ru').value = S.rules; $('wake').checked = S.wake; $('showAtr').checked = S.showAtr; $('showAtrBox').checked = S.showAtrBox !== false;
+  $('sheet').classList.add('open');
+}
+$('gear').onclick = openSheet;
+$('close').onclick = () => $('sheet').classList.remove('open');
+$('card').onsubmit = e => {
+  e.preventDefault();
+  S.key = $('k').value.trim(); S.secret = $('s').value.trim(); S.plan = $('plan').value;
+  S.sym = ($('sy').value.trim() || 'SPY').toUpperCase(); S.rules = $('ru').value; S.wake = $('wake').checked; S.showAtr = $('showAtr').checked; S.showAtrBox = $('showAtrBox').checked;
+  saveS(); $('sheet').classList.remove('open'); paintRules(); wake(); start();
+};
+$('forget').onclick = () => { S.key = ''; S.secret = ''; saveS(); $('k').value = ''; $('s').value = ''; start(); };
+$('demo').onclick = () => { location.hash = '#demo'; $('sheet').classList.remove('open'); start(); };
+
+// ================= timeframe buttons =================
+(function () {
+  const box = document.createElement('div'); box.id = 'tfs';
+  for (const tf of [3, 5, 10]) {
+    const b = document.createElement('button'); b.textContent = tf + 'm'; b.dataset.tf = tf;
+    b.onclick = () => { S.tf = tf; saveS(); start(); };
+    box.append(b);
+  }
+  $('bar2').prepend(box);
+})();
+
+// ================= screen wake lock =================
+let lock = null;
+async function wake() {
+  try {
+    if (S.wake && !document.hidden && 'wakeLock' in navigator) { if (!lock) { lock = await navigator.wakeLock.request('screen'); lock.onrelease = () => { lock = null; }; } }
+    else if (lock) { lock.release(); lock = null; }
+  } catch (e) { lock = null; }
+}
+
+// ================= lifecycle =================
+let startId = 0;
+async function start() {
+  const id = ++startId;
+  clearInterval(demoTimer); clearTimeout(sipTimer); clearTimeout(wsTimer);
+  if (ws) { ws.onclose = null; try { ws.close(); } catch (e) {} ws = null; }
+  $('sym').firstChild.textContent = S.sym + ' ';
+  $('tfl').textContent = S.tf + 'm'; document.title = S.sym + ' ' + S.tf + 'm';
+  for (const b of document.querySelectorAll('#tfs button')) b.className = Number(b.dataset.tf) === S.tf ? 'on' : '';
+  crosshair = null; R = null; draw();
+  if (demoMode()) { startDemo(); return; }
+  banner('');
+  try {
+    await loadAll();
+    if (id !== startId) return;
+    connect();
+  } catch (e) {
+    if (id !== startId) return;
+    status('err', 'Error');
+    banner(e.message === 'subscription' ? 'Alpaca refused recent full-market data on this plan. Choose “Free” in Settings.' : e.message);
+    if (/rate limit|reach/.test(e.message)) setTimeout(() => { if (id === startId) start(); }, 15000);
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (ws) { ws.onclose = null; ws.close(); ws = null; } clearTimeout(wsTimer); return; }
+  wake();
+  if (demoMode()) return;
+  catchUp().then(() => { connect(); refreshSip(); });
+});
+setInterval(() => {                // countdown + stale-feed check
+  if (!R || document.hidden) return;
+  draw();
+  if (!demoMode() && ws && $('dot').className === 'live' && Date.now() - lastTick > 90000 && R) {
+    const b = bars[bars.length - 1]; if (b.s !== 'off') $('stt').textContent = 'Live · quiet';
+  }
+}, 1000);
+
+paintRules(); wake(); start();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
