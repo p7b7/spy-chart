@@ -98,6 +98,15 @@ button{font:inherit;color:var(--ink);background:#1e222d;border:1px solid var(--l
     <label for="ru">Trading rules box</label>
     <textarea id="ru"></textarea>
     <label class="chk"><input type="checkbox" id="wake"> Keep screen on while the chart is open</label>
+    <label for="oscSize">Phase Oscillator pane</label>
+    <select id="oscSize">
+      <option value="0">Hidden</option>
+      <option value="0.14">Small</option>
+      <option value="0.2">Medium</option>
+      <option value="0.27">Large</option>
+    </select>
+    <label class="chk"><input type="checkbox" id="divPrice"> Divergence lines on the price chart</label>
+    <label class="chk"><input type="checkbox" id="divOsc"> Divergence lines on the oscillator (Bull/Bear labels stay)</label>
     <label class="chk"><input type="checkbox" id="showAtr"> Show ATR level lines</label>
     <label class="chk"><input type="checkbox" id="showAtrBox"> Show ATR info box (tap it on the chart to fold it)</label>
     <div class="row">
@@ -116,7 +125,7 @@ button{font:inherit;color:var(--ink);background:#1e222d;border:1px solid var(--l
 {
 'use strict';
 // ================= settings =================
-const DEF = { key: '', secret: '', plan: 'free', sym: 'SPY', tf: 10, wake: true, showAtr: true, rulesMin: false,
+const DEF = { key: '', secret: '', plan: 'free', sym: 'SPY', tf: 10, wake: true, showAtr: true, rulesMin: false, oscSize: 0.14, divPrice: true, divOsc: true,
   rules: '1. Stops: -40% / +120%\n2. Max daily loss: -$300\n3. NEVER average a loss\n4. Max 3 trades per day' };
 let S = Object.assign({}, DEF);
 try { Object.assign(S, JSON.parse(localStorage.getItem('spy10') || '{}')); } catch (e) {}
@@ -359,8 +368,8 @@ function layout() {
   W = r.width; H = r.height; dpr = window.devicePixelRatio || 1;
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
   const plotH = H - TH;
-  L = { pw: W - AXW, ph: Math.round(plotH * 0.74) };
-  L.ot = L.ph + 1; L.oh = plotH - L.ot;
+  L = { pw: W - AXW, ph: Math.round(plotH * (1 - (Number(S.oscSize) || 0))) };
+  L.ot = L.ph + 1; L.oh = Math.max(0, plotH - L.ot);
   $('rules').style.bottom = (H - L.ph + 6) + 'px';
   $('live').style.bottom = (TH + 6) + 'px';
   draw();
@@ -518,7 +527,7 @@ function draw() {
   }
 
   // ---- divergence legs on price ----
-  for (const d of R.divs) if (d.b >= i0 && d.a <= i1) line([[xAt(d.a), yP(d.pa)], [xAt(d.b), yP(d.pb)]], d.bull ? COL.osc.up : COL.osc.dn, 2);
+  if (S.divPrice) for (const d of R.divs) if (d.b >= i0 && d.a <= i1) line([[xAt(d.a), yP(d.pa)], [xAt(d.b), yP(d.pb)]], d.bull ? COL.osc.up : COL.osc.dn, 2);
 
   // ---- ATR level labels ----
   if (ATR) {
@@ -572,8 +581,9 @@ function draw() {
 
   // ---- oscillator pane ----
   const ot = L.ot, oh = L.oh;
-  ctx.strokeStyle = '#2a2e39'; ctx.beginPath(); ctx.moveTo(0, ot - 0.5); ctx.lineTo(W, ot - 0.5); ctx.stroke();
   let omin = -110, omax = 110;
+  if (oh >= 30) {
+  ctx.strokeStyle = '#2a2e39'; ctx.beginPath(); ctx.moveTo(0, ot - 0.5); ctx.lineTo(W, ot - 0.5); ctx.stroke();
   for (let i = i0; i <= i1; i++) { omin = Math.min(omin, R.osc[i] - 10); omax = Math.max(omax, R.osc[i] + 10); }
   for (const d of R.dots) if (d.i >= i0 && d.i <= i1) { omin = Math.min(omin, d.y - 6); omax = Math.max(omax, d.y + 6); }
   const yO = v => ot + 4 + (omax - v) / (omax - omin) * (oh - 8);
@@ -599,8 +609,8 @@ function draw() {
   for (const d of R.divs) {
     if (d.b < i0 || d.a > i1) continue;
     const c = d.bull ? COL.osc.up : COL.osc.dn;
-    line([[xAt(d.a), yO(d.oa)], [xAt(d.b), yO(d.ob)]], c, 2);
-    const x = xAt(d.b), y = yO(d.ob) + (d.bull ? 16 : -16);
+    if (S.divOsc) line([[xAt(d.a), yO(d.oa)], [xAt(d.b), yO(d.ob)]], c, 2);
+    const x = xAt(d.b), y = Math.max(ot + 15, Math.min(ot + oh - 11, yO(d.ob) + (d.bull ? 16 : -16)));
     ctx.fillStyle = c; roundRect(x - 17, y - 9, 34, 18, 3); ctx.fill();
     ctx.beginPath(); ctx.moveTo(x - 5, y + (d.bull ? -9 : 9)); ctx.lineTo(x, y + (d.bull ? -14 : 14)); ctx.lineTo(x + 5, y + (d.bull ? -9 : 9)); ctx.fill();
     ctx.fillStyle = d.bull ? '#000' : '#fff'; ctx.fillText(d.bull ? 'Bull' : 'Bear', x, y);
@@ -610,6 +620,7 @@ function draw() {
   for (const v of [100, 0, -100]) { const y = yO(v); if (y > ot + 8 && y < ot + oh - 6) ctx.fillText(v === 0 ? '0' : String(v), L.pw + 6, y); }
   const ov = R.osc[n - 1];
   tag(yO(ov), ov.toFixed(1), R.comp[n - 1] ? '#c8c8c8' : ov >= 0 ? '#00c853' : '#d50000', R.comp[n - 1] ? '#000' : '#fff', ot, ot + oh);
+  }
 
   // ---- time axis (US Central) ----
   const ty = H - TH;
@@ -634,7 +645,7 @@ function draw() {
     line([[x, 0], [x, ty]], '#9598a1', 1, [4, 4]);
     if (y < ty) line([[0, y], [L.pw, y]], '#9598a1', 1, [4, 4]);
     if (y < L.ph) { const v = lo + (pBot - y) / (pBot - pTop) * (hi - lo); tag(y, v.toFixed(2), '#363a45', '#fff', 0, L.ph); }
-    else if (y > ot && y < ty) { const v = omax - (y - ot - 4) / (oh - 8) * (omax - omin); tag(y, v.toFixed(1), '#363a45', '#fff', ot, ty); }
+    else if (oh >= 30 && y > ot && y < ty) { const v = omax - (y - ot - 4) / (oh - 8) * (omax - omin); tag(y, v.toFixed(1), '#363a45', '#fff', ot, ty); }
     const b = bars[i], txt = b.wd + ' ' + b.d.slice(5) + ' ' + fmtT(b.cm);
     ctx.font = '11px -apple-system,Roboto,sans-serif'; const w = ctx.measureText(txt).width + 12;
     ctx.fillStyle = '#363a45'; ctx.fillRect(Math.min(L.pw - w, Math.max(0, x - w / 2)), ty + 1, w, TH - 2);
@@ -747,7 +758,7 @@ function paintRules() { $('rulesTxt').textContent = S.rules; $('rules').classNam
 // ================= settings sheet =================
 function openSheet() {
   $('k').value = S.key; $('s').value = S.secret; $('plan').value = S.plan; $('sy').value = S.sym;
-  $('ru').value = S.rules; $('wake').checked = S.wake; $('showAtr').checked = S.showAtr; $('showAtrBox').checked = S.showAtrBox !== false;
+  $('ru').value = S.rules; $('wake').checked = S.wake; $('showAtr').checked = S.showAtr; $('showAtrBox').checked = S.showAtrBox !== false; $('oscSize').value = String(S.oscSize); $('divPrice').checked = S.divPrice; $('divOsc').checked = S.divOsc;
   $('sheet').classList.add('open');
 }
 $('gear').onclick = openSheet;
@@ -755,7 +766,7 @@ $('close').onclick = () => $('sheet').classList.remove('open');
 $('card').onsubmit = e => {
   e.preventDefault();
   S.key = $('k').value.trim(); S.secret = $('s').value.trim(); S.plan = $('plan').value;
-  S.sym = ($('sy').value.trim() || 'SPY').toUpperCase(); S.rules = $('ru').value; S.wake = $('wake').checked; S.showAtr = $('showAtr').checked; S.showAtrBox = $('showAtrBox').checked;
+  S.sym = ($('sy').value.trim() || 'SPY').toUpperCase(); S.rules = $('ru').value; S.wake = $('wake').checked; S.showAtr = $('showAtr').checked; S.showAtrBox = $('showAtrBox').checked; S.oscSize = Number($('oscSize').value); S.divPrice = $('divPrice').checked; S.divOsc = $('divOsc').checked; layout();
   saveS(); $('sheet').classList.remove('open'); paintRules(); wake(); start();
 };
 $('forget').onclick = () => { S.key = ''; S.secret = ''; saveS(); $('k').value = ''; $('s').value = ''; start(); };
